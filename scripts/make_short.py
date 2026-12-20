@@ -27,7 +27,7 @@ def groq_chat(messages, temperature=0.7):
     r = requests.post(
         "https://api.groq.com/openai/v1/chat/completions",
         headers={"Authorization": f"Bearer {GROQ_KEY}", "Content-Type": "application/json"},
-        json={"model": "llama-3.1-70b-versatile", "messages": messages, "temperature": temperature},
+        json={"model": "llama3-70b-8192", "messages": messages, "temperature": temperature},
         timeout=60,
     )
     r.raise_for_status()
