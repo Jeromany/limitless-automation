@@ -1,4 +1,6 @@
 const axios = require('axios');
+const fs = require('fs');
+const FormData = require('form-data');
 
 async function run() {
   console.log("Starting Sunday Night Recap...");
@@ -41,37 +43,30 @@ async function run() {
   const changeSign = weeklyChange >= 0 ? '+' : '';
   const emoji = weeklyChange >= 0 ? '🟢' : '';
 
-  // 2. Build the Weekly Chart Config
-  const chartConfig = {
-    type: 'line',
-    data: {
-      labels: last5Days.map(d => d.date.substring(5)),
-      datasets: [
-        { label: 'Weekly Gold Price', data: last5Days.map(d => d.close), borderColor: '#FFD700', backgroundColor: 'rgba(255, 215, 0, 0.2)', borderWidth: 4, fill: true, pointRadius: 5, pointBackgroundColor: '#FFD700', tension: 0.1 }
-      ]
-    },
-    options: {
-      plugins: {
-        legend: { labels: { color: '#FFFFFF', font: { size: 14 } } },
-        title: { display: true, text: 'LIMITLESS JOURNEYS | WEEKLY GOLD WRAP-UP', color: '#FFD700', font: { size: 22, weight: 'bold' } }
-      },
-      scales: {
-        x: { ticks: { color: '#FFFFFF', font: { size: 12 } }, grid: { color: '#333333' } },
-        y: { position: 'right', ticks: { color: '#FFFFFF', font: { size: 12 } }, grid: { color: '#333333' } }
-      }
-    },
-    backgroundColor: '#000000', width: 1200, height: 800, format: 'png'
-  };
+  // 2. Fetch Branded Candlestick Chart from Club App Repo
+  console.log("Fetching branded weekly chart...");
+  const chartUrl = "https://raw.githubusercontent.com/jeromany/limitless-club-app/main/chart.png";
+  
+  // Download the chart locally so Cloudinary can upload it
+  const chartResponse = await axios.get(chartUrl, { responseType: 'arraybuffer' });
+  const chartBuffer = Buffer.from(chartResponse.data);
+  
+  // Save temporarily for Cloudinary upload
+  fs.writeFileSync('/tmp/weekly-chart.png', chartBuffer);
 
-  // 3. Generate and Upload Chart
-  console.log("Generating weekly chart...");
-  const chartResponse = await axios.post('https://quickchart.io/chart/create', { chart: chartConfig });
-  const chartUrl = chartResponse.data.url;
+  // 3. Upload Branded Chart to Cloudinary
+  console.log("Uploading branded chart to Cloudinary...");
+  const formData = new FormData();
+  formData.append('file', fs.createReadStream('/tmp/weekly-chart.png'));
+  formData.append('upload_preset', uploadPreset);
+  formData.append('folder', 'gold_charts');
 
-  console.log("Uploading to Cloudinary...");
-  const uploadResponse = await axios.post(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-    file: chartUrl, upload_preset: uploadPreset, folder: 'gold_charts'
-  });
+  const uploadResponse = await axios.post(
+    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, 
+    formData, 
+    { headers: formData.getHeaders() }
+  );
+  
   const publicId = uploadResponse.data.public_id;
   const finalImageUrl = `https://res.cloudinary.com/${cloudName}/image/upload/l_${logoPublicId},w_200,g_south_east,x_20,y_20/${publicId}.png`;
 
